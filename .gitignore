@@ -1,0 +1,6 @@
+
+# Project
+data/
+workshop-data/
+*.pdf
+.env

@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -7,6 +8,8 @@ from sentence_transformers import SentenceTransformer
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CHUNKS_PATH = PROJECT_ROOT / "data" / "chunks.jsonl"
+EMBEDDINGS_PATH = PROJECT_ROOT / "data" / "embeddings.npy"
+EMBEDDINGS_METADATA_PATH = PROJECT_ROOT / "data" / "embeddings_meta.json"
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 DEFAULT_TOP_K = 3
@@ -30,6 +33,51 @@ def embed_texts(model: SentenceTransformer, texts: list[str]) -> np.ndarray:
         convert_to_numpy=True,
         show_progress_bar=len(texts) > 1,
     )
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+
+    with path.open("rb") as file:
+        for block in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(block)
+
+    return digest.hexdigest()
+
+
+def load_or_compute_embeddings(
+    model: SentenceTransformer, chunks: list[dict]
+) -> np.ndarray:
+    # The cache is valid only for the same model and the same chunks file.
+    expected_metadata = {
+        "model": MODEL_NAME,
+        "chunks_sha256": file_sha256(CHUNKS_PATH),
+        "num_chunks": len(chunks),
+    }
+
+    if EMBEDDINGS_PATH.is_file() and EMBEDDINGS_METADATA_PATH.is_file():
+        cached_metadata = json.loads(
+            EMBEDDINGS_METADATA_PATH.read_text(encoding="utf-8")
+        )
+
+        if cached_metadata == expected_metadata:
+            embeddings = np.load(EMBEDDINGS_PATH)
+
+            if embeddings.shape[0] == len(chunks):
+                print(f"Loaded cached embeddings from {EMBEDDINGS_PATH}")
+                return embeddings
+
+    print("Computing chunk embeddings (cache missing or outdated)...")
+    embeddings = embed_texts(model, [chunk["text"] for chunk in chunks])
+
+    # Save embeddings before metadata so a partial write is never seen as valid.
+    np.save(EMBEDDINGS_PATH, embeddings)
+    EMBEDDINGS_METADATA_PATH.write_text(
+        json.dumps(expected_metadata, indent=2), encoding="utf-8"
+    )
+    print(f"Saved embeddings cache to {EMBEDDINGS_PATH}")
+
+    return embeddings
 
 
 def search(
@@ -75,7 +123,7 @@ def main() -> None:
 
     chunks = load_chunks()
     model = SentenceTransformer(MODEL_NAME)
-    chunk_embeddings = embed_texts(model, [chunk["text"] for chunk in chunks])
+    chunk_embeddings = load_or_compute_embeddings(model, chunks)
 
     results = search(args.query, model, chunks, chunk_embeddings, args.top_k)
 

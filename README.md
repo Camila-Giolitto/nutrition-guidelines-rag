@@ -8,7 +8,7 @@ Retrieval-augmented question-answering assistant for the Australian Dietary Guid
 - [x] Page-aware ingestion into JSONL chunks
 - [x] Semantic retrieval with cached embeddings
 - [ ] Answer generation with page citations
-- [ ] Evaluation set
+- [x] Retrieval evaluation set
 
 ## Setup
 
@@ -42,6 +42,32 @@ On macOS or Linux, use `.venv/bin/python` instead of `.\.venv\Scripts\python.exe
    ```
 
 Retrieval uses the `sentence-transformers/all-MiniLM-L6-v2` model and ranks chunks by cosine similarity. The model is downloaded from Hugging Face on first use. Chunk embeddings are cached in `data/embeddings.npy` and recomputed automatically when the model or `data/chunks.jsonl` changes.
+
+## Evaluation
+
+Retrieval is evaluated on 16 dietitian-written questions in `eval/questions.jsonl` (14 answerable, 2 out of scope). See [eval/README.md](eval/README.md) for the record format and the page labelling criterion.
+
+```powershell
+.\.venv\Scripts\python.exe src/evaluate.py
+```
+
+Results with `all-MiniLM-L6-v2` on the 14 answerable questions:
+
+| Metric | Value |
+|---|---|
+| Hit rate@1 | 0.86 (12/14) |
+| Hit rate@3 | 0.93 (13/14) |
+| Hit rate@5 | 0.93 (13/14) |
+| MRR@5 | 0.89 |
+
+Known failures:
+
+- **q03** (serve size of vegetables): the serve size table on page 56 is not in the top 5. Its chunk is mostly a list of foods, so its embedding is far from the question.
+- **q04** (serve size of grain foods): the list of tables on page 12 ranks above the answer on page 60.
+- **q14** (Spanish) retrieves the correct page, but with low similarity (0.30). The embedding model is trained mainly on English.
+- Top-1 similarity does not separate out-of-scope questions (0.52–0.54) from answerable ones (0.30–0.79), so a score threshold alone cannot detect unanswerable questions.
+
+The question set is small: each question is worth about 7 percentage points, so the metrics reveal large problems, not small differences.
 
 ## Limitations
 

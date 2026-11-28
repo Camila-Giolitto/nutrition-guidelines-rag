@@ -1,2 +1,2 @@
 # nutrition-guidelines-rag
-Question-answering assistant over the Australian Dietary Guidelines and WHO guidance, with page-level citations and a dietitian-written evaluation set.
+Retrieval-augmented question-answering assistant for the Australian Dietary Guidelines (NHMRC, 2013), with page-level citations and a dietitian-written evaluation set.

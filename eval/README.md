@@ -1,6 +1,6 @@
 # Retrieval evaluation set
 
-`questions.jsonl` contains dietitian-written questions about the Australian Dietary Guidelines. Each record has an `id`, the `question`, its `type` and `topic`, a short `expected_answer`, the `expected_guideline` and the acceptable `expected_pages`.
+`questions.jsonl` (development set) and `questions_test.jsonl` (held-out test set) contain dietitian-written questions about the Australian Dietary Guidelines. Each record has an `id`, the `question`, its `type` and `topic`, a short `expected_answer`, the `expected_guideline` and the acceptable `expected_pages`. The test set was labelled and committed before any evaluation was run on it, and is not used to choose changes to the system.
 
 Run the evaluation from the project root:
 

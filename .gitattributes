@@ -1,0 +1,6 @@
+# Store text files with LF line endings in the repository and working tree.
+* text=auto eol=lf
+
+# Never apply line-ending conversion to binary files.
+*.pdf binary
+*.npy binary

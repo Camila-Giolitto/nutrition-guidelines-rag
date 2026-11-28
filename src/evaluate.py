@@ -1,3 +1,4 @@
+import argparse
 import json
 from pathlib import Path
 
@@ -23,8 +24,23 @@ def first_relevant_rank(retrieved_pages: list[int], expected_pages: list[int]) -
     return None
 
 
+def parse_questions_path(description: str) -> Path:
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument(
+        "--questions",
+        type=Path,
+        default=QUESTIONS_PATH,
+        help="Question set in JSONL format (default: eval/questions.jsonl).",
+    )
+    return parser.parse_args().questions
+
+
 def main() -> None:
-    questions = load_questions()
+    questions_path = parse_questions_path(
+        "Evaluate retrieval against a question set (hit rate@k and MRR)."
+    )
+    questions = load_questions(questions_path)
+    print(f"Question set: {questions_path}")
     chunks = load_chunks()
     model = SentenceTransformer(MODEL_NAME)
     chunk_embeddings = load_or_compute_embeddings(model, chunks)

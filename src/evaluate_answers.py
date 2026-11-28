@@ -5,11 +5,11 @@ from pathlib import Path
 from sentence_transformers import SentenceTransformer
 
 from answer import DEFAULT_TOP_K, LLM_MODEL, NOT_FOUND_MESSAGE, ask_ollama, format_excerpts
-from evaluate import load_questions
+from evaluate import load_questions, parse_questions_path
 from retrieve import MODEL_NAME, load_chunks, load_or_compute_embeddings, search
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-OUTPUT_PATH = PROJECT_ROOT / "data" / "answers_eval.jsonl"
+OUTPUT_DIR = PROJECT_ROOT / "data"
 
 # Captures every number in a citation such as "[PDF p. 96, 794, 857]".
 CITATION_PATTERN = re.compile(r"PDF p\.\s*(\d+(?:\s*,\s*\d+)*)")
@@ -23,7 +23,13 @@ def cited_pages(answer: str) -> list[int]:
 
 
 def main() -> None:
-    questions = load_questions()
+    questions_path = parse_questions_path(
+        "Evaluate generated answers against a question set."
+    )
+    questions = load_questions(questions_path)
+    print(f"Question set: {questions_path}")
+    # One results file per question set, e.g. data/answers_eval_questions_test.jsonl.
+    output_path = OUTPUT_DIR / f"answers_eval_{questions_path.stem}.jsonl"
     chunks = load_chunks()
     embedding_model = SentenceTransformer(MODEL_NAME)
     chunk_embeddings = load_or_compute_embeddings(embedding_model, chunks)
@@ -67,7 +73,7 @@ def main() -> None:
         print(f"  retrieved pages: {retrieved} | cited pages: {cited}")
         print(f"  answer: {answer}")
 
-    with OUTPUT_PATH.open("w", encoding="utf-8") as output_file:
+    with output_path.open("w", encoding="utf-8") as output_file:
         for record in records:
             output_file.write(json.dumps(record, ensure_ascii=False) + "\n")
 
@@ -96,7 +102,7 @@ def main() -> None:
     print(f"  citing an expected page:               {expected_cited}/{n_ans}")
     print(f"Out-of-scope questions correctly refused: {refused}/{n_oos}")
     print(f"Overall pass: {sum(r['passed'] for r in records)}/{len(records)}")
-    print(f"\nFull results saved to {OUTPUT_PATH}")
+    print(f"\nFull results saved to {output_path}")
 
 
 if __name__ == "__main__":

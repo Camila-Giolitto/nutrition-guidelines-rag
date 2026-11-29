@@ -99,6 +99,7 @@ def search(
             "chunk_id": chunks[index]["chunk_id"],
             "source": chunks[index]["source"],
             "page": chunks[index]["page"],
+            "kind": chunks[index].get("kind", "text"),
             "text": chunks[index]["text"],
         }
         for index in best_indices

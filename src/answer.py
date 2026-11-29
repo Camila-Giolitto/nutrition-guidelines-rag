@@ -4,6 +4,7 @@ import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+import numpy as np
 from sentence_transformers import SentenceTransformer
 
 from retrieve import MODEL_NAME, load_chunks, load_or_compute_embeddings, search
@@ -63,6 +64,35 @@ def ask_ollama(question: str, excerpts: str) -> str:
     return body["message"]["content"].strip()
 
 
+def load_resources() -> tuple[SentenceTransformer, list[dict], np.ndarray]:
+    # Load once and reuse: the CLI calls this per run, the web app once at startup.
+    chunks = load_chunks()
+    embedding_model = SentenceTransformer(MODEL_NAME)
+    chunk_embeddings = load_or_compute_embeddings(embedding_model, chunks)
+    return embedding_model, chunks, chunk_embeddings
+
+
+def answer_question(
+    question: str,
+    embedding_model: SentenceTransformer,
+    chunks: list[dict],
+    chunk_embeddings: np.ndarray,
+    top_k: int = DEFAULT_TOP_K,
+) -> dict:
+    results = search(question, embedding_model, chunks, chunk_embeddings, top_k)
+
+    start = time.perf_counter()
+    answer = ask_ollama(question, format_excerpts(results))
+    elapsed = time.perf_counter() - start
+
+    return {
+        "question": question,
+        "answer": answer,
+        "results": results,
+        "elapsed_seconds": elapsed,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Answer a question from the guidelines with page citations."
@@ -79,24 +109,20 @@ def main() -> None:
     if args.top_k < 1:
         parser.error("--top-k must be at least 1.")
 
-    chunks = load_chunks()
-    embedding_model = SentenceTransformer(MODEL_NAME)
-    chunk_embeddings = load_or_compute_embeddings(embedding_model, chunks)
-    results = search(args.question, embedding_model, chunks, chunk_embeddings, args.top_k)
+    embedding_model, chunks, chunk_embeddings = load_resources()
+    response = answer_question(
+        args.question, embedding_model, chunks, chunk_embeddings, args.top_k
+    )
 
-    start = time.perf_counter()
-    answer = ask_ollama(args.question, format_excerpts(results))
-    elapsed = time.perf_counter() - start
-
-    print(f"\nQuestion: {args.question}\n")
-    print(f"Answer:\n{answer}\n")
+    print(f"\nQuestion: {response['question']}\n")
+    print(f"Answer:\n{response['answer']}\n")
     print("Retrieved excerpts:")
-    for number, result in enumerate(results, start=1):
+    for number, result in enumerate(response["results"], start=1):
         print(
             f"  {number}. PDF p. {result['page']} | {result['chunk_id']} "
             f"| score={result['score']:.4f}"
         )
-    print(f"\nGenerated with {LLM_MODEL} in {elapsed:.1f} s")
+    print(f"\nGenerated with {LLM_MODEL} in {response['elapsed_seconds']:.1f} s")
     print(f"\n{DISCLAIMER}")
 
 

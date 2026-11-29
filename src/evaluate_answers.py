@@ -2,11 +2,14 @@ import json
 import re
 from pathlib import Path
 
-from sentence_transformers import SentenceTransformer
-
-from answer import DEFAULT_TOP_K, LLM_MODEL, NOT_FOUND_MESSAGE, ask_ollama, format_excerpts
+from answer import (
+    DEFAULT_TOP_K,
+    LLM_MODEL,
+    NOT_FOUND_MESSAGE,
+    answer_question,
+    load_resources,
+)
 from evaluate import load_questions, parse_questions_path
-from retrieve import MODEL_NAME, load_chunks, load_or_compute_embeddings, search
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = PROJECT_ROOT / "data"
@@ -30,17 +33,16 @@ def main() -> None:
     print(f"Question set: {questions_path}")
     # One results file per question set, e.g. data/answers_eval_questions_test.jsonl.
     output_path = OUTPUT_DIR / f"answers_eval_{questions_path.stem}.jsonl"
-    chunks = load_chunks()
-    embedding_model = SentenceTransformer(MODEL_NAME)
-    chunk_embeddings = load_or_compute_embeddings(embedding_model, chunks)
+    embedding_model, chunks, chunk_embeddings = load_resources()
 
     records = []
 
     for question in questions:
-        results = search(
-            question["question"], embedding_model, chunks, chunk_embeddings, DEFAULT_TOP_K
+        response = answer_question(
+            question["question"], embedding_model, chunks, chunk_embeddings
         )
-        answer = ask_ollama(question["question"], format_excerpts(results))
+        results = response["results"]
+        answer = response["answer"]
 
         retrieved = sorted({result["page"] for result in results})
         cited = cited_pages(answer)
